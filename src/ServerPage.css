@@ -1,0 +1,101 @@
+.server-page {
+  min-height: 100vh;
+  padding: clamp(28px, 7vw, 88px);
+  color: #eeeef5;
+  background:
+    radial-gradient(ellipse at 15% 0%, #211a37 0, transparent 38rem),
+    #09090f;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.server-page__header,
+.server-card {
+  width: min(100%, 680px);
+  margin: 0 auto;
+}
+
+.server-page__header {
+  margin-bottom: 30px;
+}
+
+.server-page__eyebrow,
+.server-card__label {
+  color: #b69aff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.server-page__eyebrow {
+  margin: 0 0 12px;
+}
+
+.server-page__header h1 {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(32px, 6vw, 48px);
+  letter-spacing: -1.5px;
+}
+
+.server-page__header > p:last-child {
+  margin: 10px 0 0;
+  color: #a19cb5;
+  font-size: 15px;
+}
+
+.server-card {
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 16px;
+  background: #11111b;
+  box-shadow: 0 24px 70px #00000040;
+}
+
+.server-card__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.server-card__label {
+  margin: 0 0 7px;
+  font-size: 9px;
+}
+
+.server-card__heading h2 {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 23px;
+}
+
+.server-card__icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #9870ff1c;
+  color: #b69aff;
+  font-size: 21px;
+}
+
+.server-card__embed {
+  display: block;
+  width: min(100%, 420px);
+  height: 165px;
+  border: 0;
+  border-radius: 8px;
+  background: #0b0b13;
+}
+
+@media (max-width: 480px) {
+  .server-page {
+    padding: 36px 16px;
+  }
+
+  .server-card {
+    padding: 18px;
+  }
+}

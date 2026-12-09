@@ -1,5 +1,5 @@
-import AuctionsPage from "./opsucht/auctions/AuctionsPage";
+import ServerPage from "./ServerPage";
 
 export default function App() {
-    return <AuctionsPage />;
+    return <ServerPage />;
 }
