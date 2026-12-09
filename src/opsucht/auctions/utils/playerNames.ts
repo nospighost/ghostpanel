@@ -1,3 +1,4 @@
+
 import { useSyncExternalStore } from "react";
 import { ladeSpielerName } from "../api/playerNameApi";
 
@@ -14,7 +15,9 @@ const LNG_ABSTAND_MS = 700;
 const LNG_AKTUALISIERUNG_MS = 10 * 60 * 1000;
 const INT_MAX_WARTESCHLANGE = 400;
 const INT_MAX_AKTUALISIERUNG = 5;
+
 const regUuid = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+const UUID_NULL = "00000000-0000-0000-0000-000000000000";
 
 const objCache = new Map<string, CacheEintrag>();
 const arrSchlange: string[] = [];
@@ -32,7 +35,7 @@ export function istUuid(strWert: string): boolean {
 }
 
 function normalisiere(strUuid: string): string {
-    const strRein = strUuid.replaceAll("-", "").toLowerCase();
+    const strRein = strUuid.replace(/-/g, "").toLowerCase();
 
     return `${strRein.slice(0, 8)}-${strRein.slice(8, 12)}-${strRein.slice(12, 16)}-${strRein.slice(16, 20)}-${strRein.slice(20)}`;
 }
@@ -50,7 +53,7 @@ function ladeCache() {
 
         Object.entries(objDaten).forEach(([strUuid, objEintrag]) => {
             if (objEintrag && typeof objEintrag.t === "number") {
-                objCache.set(strUuid, objEintrag);
+                objCache.set(normalisiere(strUuid), objEintrag);
             }
         });
     } catch (objFehler) {
@@ -93,38 +96,62 @@ async function arbeiteSchlangeAb() {
     if (blnLaeuft) return;
     blnLaeuft = true;
 
-    while (arrSchlange.length > 0) {
-        const lngPause = lngPauseBis - Date.now();
+    try {
+        while (arrSchlange.length > 0) {
+            const lngPause = lngPauseBis - Date.now();
 
-        if (lngPause > 0) await wartet(lngPause);
+            if (lngPause > 0) await wartet(lngPause);
 
-        const strUuid = arrSchlange.shift() as string;
+            const strUuid = arrSchlange.shift() as string;
 
-        const objAntwort = await ladeSpielerName(strUuid);
+            try {
+                const objAntwort = await ladeSpielerName(strUuid);
 
-        if (objAntwort.strStatus !== "limit") setInSchlange.delete(strUuid);
+                if (objAntwort.strStatus !== "limit") {
+                    setInSchlange.delete(strUuid);
+                }
 
-        if (objAntwort.strStatus === "ok") {
-            objCache.set(strUuid, { n: objAntwort.strName, t: Date.now() });
-            speichereCache();
-            benachrichtige();
-        } else if (objAntwort.strStatus === "unbekannt") {
-            const objAlt = objCache.get(strUuid);
-            objCache.set(strUuid, { n: objAlt?.n ?? null, t: Date.now() - (objAlt?.n ? LNG_GUELTIG_MS - LNG_UNBEKANNT_MS : 0) });
-            speichereCache();
-        } else if (objAntwort.strStatus === "limit") {
-            lngPauseBis = Date.now() + objAntwort.lngWarteMs;
-            arrSchlange.unshift(strUuid);
-        } else {
-            const objAlt = objCache.get(strUuid);
-            objCache.set(strUuid, { n: objAlt?.n ?? null, t: Date.now() - (objAlt?.n ? LNG_GUELTIG_MS - LNG_FEHLER_MS : LNG_UNBEKANNT_MS - LNG_FEHLER_MS) });
-            speichereCache();
+                if (objAntwort.strStatus === "ok") {
+                    objCache.set(strUuid, { n: objAntwort.strName, t: Date.now() });
+                    speichereCache();
+                    benachrichtige();
+                } else if (objAntwort.strStatus === "unbekannt") {
+                    const objAlt = objCache.get(strUuid);
+
+                    objCache.set(strUuid, {
+                        n: objAlt?.n ?? null,
+                        t: Date.now() - (objAlt?.n ? LNG_GUELTIG_MS - LNG_UNBEKANNT_MS : 0)
+                    });
+
+                    speichereCache();
+                    benachrichtige();
+                } else if (objAntwort.strStatus === "limit") {
+                    lngPauseBis = Date.now() + objAntwort.lngWarteMs;
+                    arrSchlange.unshift(strUuid);
+                } else {
+                    const objAlt = objCache.get(strUuid);
+
+                    objCache.set(strUuid, {
+                        n: objAlt?.n ?? null,
+                        t: Date.now() - (objAlt?.n ? LNG_GUELTIG_MS - LNG_FEHLER_MS : LNG_UNBEKANNT_MS - LNG_FEHLER_MS)
+                    });
+
+                    speichereCache();
+                }
+            } catch (objFehler) {
+                console.error("Fehler beim Laden des Spielernamens:", objFehler);
+                setInSchlange.delete(strUuid);
+            }
+
+            await wartet(LNG_ABSTAND_MS);
         }
+    } finally {
+        blnLaeuft = false;
 
-        await wartet(LNG_ABSTAND_MS);
+        if (arrSchlange.length > 0) {
+            void arbeiteSchlangeAb();
+        }
     }
-
-    blnLaeuft = false;
 }
 
 export function fordereNamenAn(arrUuids: Array<string | undefined>) {
@@ -132,9 +159,10 @@ export function fordereNamenAn(arrUuids: Array<string | undefined>) {
 
     arrUuids.forEach((strWert) => {
         if (!strWert || !istUuid(strWert)) return;
-        
+
         const strUuid = normalisiere(strWert);
 
+        if (strUuid === UUID_NULL) return;
         if (istFrisch(strUuid) || setInSchlange.has(strUuid)) return;
         if (arrSchlange.length >= INT_MAX_WARTESCHLANGE) return;
 
@@ -147,6 +175,7 @@ export function fordereNamenAn(arrUuids: Array<string | undefined>) {
 
 function aktualisiereImHintergrund() {
     const lngJetzt = Date.now();
+
     const arrVeraltet = [...objCache.entries()]
         .filter(([strUuid, objEintrag]) => !setInSchlange.has(strUuid) && lngJetzt - objEintrag.t >= (objEintrag.n ? LNG_GUELTIG_MS : LNG_UNBEKANNT_MS))
         .sort((arrA, arrB) => arrA[1].t - arrB[1].t)
@@ -159,17 +188,21 @@ function aktualisiereImHintergrund() {
 export function holeName(strWert: string | undefined): string {
     if (!strWert) return "Unbekannt";
     if (!istUuid(strWert)) return strWert;
-    if (strWert == "00000000-0000-0000-0000-000000000000") return "Unbekannt"
-    
+
+    const strUuid = normalisiere(strWert);
+
+    if (strUuid === UUID_NULL) return "Unbekannt";
+
     ladeCache();
 
-    const strName = objCache.get(normalisiere(strWert))?.n;
+    const strName = objCache.get(strUuid)?.n;
 
-    return strName ?? `Spieler ${normalisiere(strWert).slice(0, 8)}`;
+    return strName ?? "Unbekannt";
 }
 
 function abonniere(fktAbonnent: () => void) {
     setAbonnenten.add(fktAbonnent);
+
     return () => {
         setAbonnenten.delete(fktAbonnent);
     };
@@ -183,6 +216,7 @@ export function useSpielerNamen() {
 
 if (typeof window !== "undefined") {
     ladeCache();
+
     window.setInterval(aktualisiereImHintergrund, LNG_AKTUALISIERUNG_MS);
     window.setTimeout(aktualisiereImHintergrund, 5000);
 }
