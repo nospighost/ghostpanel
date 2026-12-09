@@ -132,7 +132,7 @@ export function fordereNamenAn(arrUuids: Array<string | undefined>) {
 
     arrUuids.forEach((strWert) => {
         if (!strWert || !istUuid(strWert)) return;
-
+        
         const strUuid = normalisiere(strWert);
 
         if (istFrisch(strUuid) || setInSchlange.has(strUuid)) return;
@@ -159,7 +159,8 @@ function aktualisiereImHintergrund() {
 export function holeName(strWert: string | undefined): string {
     if (!strWert) return "Unbekannt";
     if (!istUuid(strWert)) return strWert;
-
+    if (strWert == "00000000-0000-0000-0000-000000000000") return "Unbekannt"
+    
     ladeCache();
 
     const strName = objCache.get(normalisiere(strWert))?.n;
