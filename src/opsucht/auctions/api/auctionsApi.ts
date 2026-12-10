@@ -1,5 +1,4 @@
 import type { Auction, AuctionEventType } from "../types/auction";
-import { istAnzeigbar } from "../utils/auctionUtils";
 
 export function normalisiereAuktion(objRoh: unknown): Auction | null {
     const objQuelle = objRoh as Partial<Auction> & { auction?: unknown };
@@ -9,10 +8,6 @@ export function normalisiereAuktion(objRoh: unknown): Auction | null {
     }
 
     if (!objQuelle || !objQuelle.uid || !objQuelle.item || !objQuelle.item.material) {
-        return null;
-    }
-
-    if (!istAnzeigbar(objQuelle.item.material)) {
         return null;
     }
 
